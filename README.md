@@ -1,6 +1,6 @@
 # 学习通作业助手 · Skill 包
 
-一个基于 **Playwright MCP** 的学习通（超星）作业自动化 skill：打开课程 → 找到未交作业 → 读题 → 填答案 → 保存校验。
+一个基于 **Playwright MCP + 系统 Edge 内核** 的学习通（超星）作业自动化 skill：打开课程 → 找到未交作业 → 整页读题 → 批量填答案 → 暂时保存 → 刷新校验。
 
 **提交永远由你自己点。** 本包不含任何账号、密码、学校或课程信息。
 
@@ -10,11 +10,13 @@
 
 ```
 chaoxing-homework/
-└── SKILL.md      ← 全部内容（安装 + 首次任务 + 选择器 + 坑表 + 排障）
-README.md         ← 你正在看的这份
+└── SKILL.md            ← 全部内容（安装 + 任务流程 + 选择器 + 18 条坑 + 排障）
+mcp-playwright.json     ← MCP 配置示例，可直接合并进你的客户端
+README.md               ← 你正在看的这份
+LICENSE                 ← MIT
 ```
 
-只有两个文件，没有脚本、没有依赖、没有可执行文件。
+没有脚本、没有可执行文件。
 
 ---
 
@@ -24,15 +26,28 @@ README.md         ← 你正在看的这份
 node -v      # 需要 18 或更高
 ```
 
-再装浏览器内核（最容易漏的一步）：
-
-```bash
-npx playwright install chromium
-```
+浏览器用**系统自带的 Edge**（Windows 10/11 默认就有），**不需要**再下载 Chromium。
 
 ---
 
-## 二、装这个 skill
+## 二、装浏览器自动化包
+
+不要用 `npx -y @playwright/mcp@latest` 直接跑 —— 它每次启动都要联网解析 `@latest`，实测 30 秒以上；WorkBuddy 的 MCP 探针 30 秒超时，会判定失败、杀进程重启，表现就是**浏览器窗口「打开一下就没」**。
+
+改为装到固定目录、用 `node` 直跑：
+
+```bash
+mkdir %USERPROFILE%\mcp-pw
+cd /d %USERPROFILE%\mcp-pw
+npm init -y
+npm i @playwright/mcp
+```
+
+装完 `cli.js` 在 `%USERPROFILE%\mcp-pw\node_modules\@playwright\mcp\cli.js`。
+
+---
+
+## 三、装这个 skill
 
 ### 方式 A：作为 skill 使用（推荐，支持自动触发）
 
@@ -51,18 +66,19 @@ npx playwright install chromium
 
 ---
 
-## 三、配 MCP（必做）
+## 四、配 MCP（必做）
 
-skill 本身不会操作浏览器，它依赖 Playwright MCP。在你的 MCP 配置文件里加入：
+把 `mcp-playwright.json` 的内容合并进你的 MCP 配置文件，或直接抄下面这段：
 
 ```json
 {
   "mcpServers": {
     "playwright": {
-      "command": "npx",
+      "command": "node",
       "args": [
-        "@playwright/mcp@latest",
-        "--user-data-dir=C:\\Users\\你的用户名\\.pw-mcp-profile",
+        "C:\\Users\\<你的用户名>\\mcp-pw\\node_modules\\@playwright\\mcp\\cli.js",
+        "--browser=msedge",
+        "--user-data-dir=C:\\Users\\<你的用户名>\\pw-edge-profile",
         "--viewport-size=1400,900"
       ]
     }
@@ -72,35 +88,38 @@ skill 本身不会操作浏览器，它依赖 Playwright MCP。在你的 MCP 配
 
 配置文件位置：
 
-- WorkBuddy：`~/.workbuddy/mcp.json`
+- WorkBuddy：`C:\Users\<你的用户名>\.workbuddy\mcp.json`
 - Claude Desktop：`claude_desktop_config.json`
-- Claude Code CLI：改用命令行
-  ```bash
-  claude mcp add playwright npx "@playwright/mcp@latest" --user-data-dir=/Users/你的用户名/.pw-mcp-profile
-  ```
 
-`--user-data-dir` 是重点：固定 profile 目录，**扫码登录一次长期有效**。不写它，每次任务都要重新扫码。
+两个参数是重点：
 
-⚠️ 路径必须写**绝对路径**：Windows 用 `C:\Users\你的用户名\.pw-mcp-profile`，macOS / Linux 用 `/Users/你的用户名/.pw-mcp-profile`。写 `~` 在 Windows 上不会展开，会建出一个名叫 `~` 的目录，登录态照样丢。
+- `--user-data-dir`：固定 profile 目录，**扫码登录一次长期有效**。不写，每次任务都要重新扫码。
+- `--browser=msedge`：用系统 Edge 启动，不下载 Chromium。
+
+⚠️ 路径必须写**绝对路径**。写 `~` 在 Windows 上不会展开，会建出一个名叫 `~` 的目录，登录态照样丢。
+
+⚠️ **不要**把 `--user-data-dir` 指到 Edge 的真实 profile（`...\Microsoft\Edge\User Data`）：Edge 正在运行时 Chromium 单例锁会让启动失败。用独立目录，代价只是首次扫一次码。
 
 改完配置**重启客户端**（或到连接器设置里点「信任」），否则工具不出现。
 
 ---
 
-## 四、验证装好了
+## 五、验证装好了
 
-让助手列一下可用工具，能看到这五个就成功：
+让助手列一下可用工具，能看到这些就成功：
 
 ```
 browser_navigate   browser_snapshot   browser_evaluate
-browser_click      browser_tabs
+browser_click      browser_tabs       browser_take_screenshot
 ```
 
-看不到 → JSON 有语法错，或客户端没重启。
+再在页面里跑一句 `() => navigator.userAgent`，含 `Edg/` 即确认走的是 Edge 内核。
+
+看不到工具 → JSON 语法错、`cli.js` 路径不对，或客户端没重启。
 
 ---
 
-## 五、第一次任务怎么开始
+## 六、第一次任务怎么开始
 
 直接对助手说：
 
@@ -114,7 +133,7 @@ browser_click      browser_tabs
 
 ---
 
-## 六、边界
+## 七、边界
 
 | 做 | 不做 |
 |---|---|
@@ -126,15 +145,16 @@ browser_click      browser_tabs
 
 ---
 
-## 七、常见问题
+## 八、常见问题
 
 **Q：每次都要扫码？**
-没配 `--user-data-dir`，或配置改了没重启。
+没配 `--user-data-dir`，或配置改了没重启，或 profile 目录被删。
 
-**Q：浏览器起不来 / 报找不到浏览器？**
-```bash
-npx playwright install chromium
-```
+**Q：浏览器「打开一下就消失」？**
+MCP server 启动被探针判超时杀掉。别用 `npx @latest`，改 `node` 直跑 `cli.js`（见第二、四节）。
+
+**Q：报找不到浏览器？**
+系统没有 Edge。装 Edge，或把 `--browser=msedge` 改成 `--browser=chrome`。
 
 **Q：填完了但刷新后答案没了？**
 保存后没有等 AJAX 完成。重新填，点「暂时保存」后等 2 秒再刷新。
@@ -145,4 +165,8 @@ npx playwright install chromium
 **Q：能不能一次做多门课？**
 可以，但每门课做完都要单独保存校验。助手每次都会先问清做哪门、哪份作业。
 
-更多细节、全部选择器与 12 条坑，见 `chaoxing-homework/SKILL.md`。
+更多细节、全部选择器与 18 条坑，见 `chaoxing-homework/SKILL.md`。
+
+---
+
+> 2026-12-04 版：引擎从 Playwright 自带 Chromium 改为系统 Edge 内核，MCP 启动改为 node 直跑 `cli.js`（修复「浏览器开一下就消失」）。
