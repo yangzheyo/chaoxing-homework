@@ -1,11 +1,11 @@
 {
   "mcpServers": {
     "playwright": {
-      "command": "npx",
+      "command": "node",
       "args": [
-        "-y",
-        "@playwright/mcp@latest",
-        "--user-data-dir=C:\\Users\\<你的用户名>\\.pw-mcp-profile",
+        "C:\\Users\\<你的用户名>\\mcp-pw\\node_modules\\@playwright\\mcp\\cli.js",
+        "--browser=msedge",
+        "--user-data-dir=C:\\Users\\<你的用户名>\\pw-edge-profile",
         "--viewport-size=1400,900"
       ]
     }
